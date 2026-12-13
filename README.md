@@ -1,5 +1,5 @@
 # Addon Mirage Raceway!
-Version 1.2.12
+Version 1.2.14
 Mirage Raceway Best Time is a World of Warcraft addon for Epoch Reborn that automatically tracks racing records at Mirage Raceway.
 Synchronization of the leaderboard is only possible when the player Belerda is online. The automatic update interval is 120 minutes. Your records are saved locally and can be updated manually via the "Refresh" button, or automatically according to the set interval.
 
