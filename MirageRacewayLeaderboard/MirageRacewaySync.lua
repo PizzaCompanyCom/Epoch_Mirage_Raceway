@@ -9,7 +9,7 @@ local lastMasterWhisper=-1000
 local masterOfflineUntil=0
 local lastManualRefresh=-1000
 local initialFetched={}
-local AUTO_CHECK_SECONDS=7200
+local AUTO_CHECK_SECONDS=1800
 local function masterUnavailable(message)
  local m=string.lower(message or '')
  return m:find('belerda',1,true) and (m:find('no player named',1,true) or m:find('not online',1,true) or m:find('not found',1,true) or m:find('currently playing',1,true))
@@ -292,7 +292,7 @@ e:SetScript('OnEvent',function(self,event,...)
   if master() then
    S.dbValid=validateMaster()
    personal() -- Migrate legacy personal bests for the Master as well.
-   if not S.dbValid then DEFAULT_CHAT_FRAME:AddMessage('|cffff4040[Mirage Raceway] Database Validation Failed|r') end
+
   else personal();send('HELLO') end
   return
  end

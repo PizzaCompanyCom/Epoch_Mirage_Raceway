@@ -1,0 +1,4 @@
+Exhibition Heat: Daisy NPC-driven 3/2/1/GO countdown and Fobeed start confirmation.
+Quiet chat: no automatic Inspector event echoes or startup notice; no duplicate CHAT_MSG_SYSTEM debug echo.
+Inspector: capture start/end markers and NPC/system chat events; existing SavedVariables preserved.
+Master automatic refresh remains 1800 seconds.

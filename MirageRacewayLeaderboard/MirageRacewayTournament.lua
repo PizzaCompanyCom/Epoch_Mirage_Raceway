@@ -3,7 +3,7 @@
 local T={cache={},pending={},subscribers={},seq=0,selected=nil,viewOpen=false,active=nil,elapsed=0,poll=0}
 MirageRacewayTournament=T
 local PREFIX='MRTO12'
-local AUTO_CHECK_SECONDS=7200
+local AUTO_CHECK_SECONDS=1800
 local lastManualRefresh=-1000
 local initialFetched={}
 local function isMaster()return MirageRacewaySync and MirageRacewaySync:IsMaster()end

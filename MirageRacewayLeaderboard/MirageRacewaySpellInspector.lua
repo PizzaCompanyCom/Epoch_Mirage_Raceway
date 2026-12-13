@@ -1,4 +1,4 @@
--- Mirage Raceway Spell Inspector v0.8.35. WoW 3.3.5a / Interface 30300.
+-- Mirage Raceway Spell Inspector v1.2.14. WoW 3.3.5a / Interface 30300.
 -- Read-only diagnostics. No game files, spells, or race statistics are modified.
 local active=false
 local events={}
@@ -91,7 +91,7 @@ local function save(s)
  if #session.events>maxEvents then table.remove(session.events,1) end
  captureCount=captureCount+1
  -- Avoid flooding chat during high-frequency combat log activity.
- if captureCount<=15 then say(line) end
+ -- Silent capture; explicit log/status commands remain available.
 end
 -- The aura snapshot is a client observation, not proof of server-side movement/speed changes.
 local function snapshot(unit)
@@ -139,8 +139,14 @@ frame:RegisterEvent('UNIT_AURA')
 frame:RegisterEvent('UNIT_ENTERED_VEHICLE')
 frame:RegisterEvent('UNIT_EXITED_VEHICLE')
 frame:RegisterEvent('PLAYER_ENTERING_WORLD')
+for _,event in ipairs({'CHAT_MSG_MONSTER_SAY','CHAT_MSG_MONSTER_YELL','CHAT_MSG_MONSTER_EMOTE','CHAT_MSG_MONSTER_WHISPER','CHAT_MSG_RAID_BOSS_EMOTE','CHAT_MSG_RAID_BOSS_WHISPER','CHAT_MSG_SYSTEM'}) do frame:RegisterEvent(event) end
 frame:SetScript('OnEvent',function(self,event,...)
  if not active then return end
+ if event:find('CHAT_MSG_',1,true)==1 then
+  local msg,sender=...
+  if type(msg)=='string' then save(event..' '..tostring(sender or '')..': '..msg) end
+  return
+ end
  if event~='COMBAT_LOG_EVENT_UNFILTERED' then
   if event=='UNIT_AURA' then local unit=...;if unit=='player' or unit=='vehicle' or unit=='pet' then compareAuras('UNIT_AURA') end
   else refreshOwn();auraHistory={};compareAuras(event) end
@@ -170,13 +176,13 @@ function MirageRacewayInspectorCommand(arg)
  local lower=string.lower(arg)
  if lower=='on' then
   if active then say('Recording already ON.');return end
-  openSession();active=true; auraHistory={};pending={};refreshOwn();compareAuras('capture started')
+  openSession();active=true; events={}; auraHistory={};pending={};save('CAPTURE START');refreshOwn();compareAuras('capture started')
   say('Persistent recording ON. Session '..sessionID..'. Up to 2000 events; use /mrl inspect save before /reload.')
  elseif lower=='off' or lower=='save' then
-  active=false;closeSession()
+  if active then save('CAPTURE END') end; active=false;closeSession()
   say('Session closed. Use /reload or log out to write WTF/Account/<account>/SavedVariables/MirageRacewayLeaderboard.lua to disk.')
  elseif lower=='status' then
-  local data=store();say('Inspector module v0.8.35 loaded; SavedVariables table='..tostring(type(MirageRacewayInspectorLogs))..'.')
+  local data=store();say('Inspector module v1.2.14 loaded; SavedVariables table='..tostring(type(MirageRacewayInspectorLogs))..'.')
   say('Capture '..(active and 'ON' or 'OFF')..', aura watch '..(watchAuras and 'ON' or 'OFF')..', session events '..captureCount..', sessions '..#data.sessions..', limit '..maxEvents..' per session.')
  elseif lower=='watch on' then watchAuras=true;auraHistory={};say('Own vehicle aura watch ON.')
  elseif lower=='watch off' then watchAuras=false;say('Own vehicle aura watch OFF.')
@@ -210,6 +216,6 @@ local persistFrame=CreateFrame('Frame')
 persistFrame:RegisterEvent('PLAYER_LOGIN')
 persistFrame:RegisterEvent('PLAYER_LOGOUT')
 persistFrame:SetScript('OnEvent',function(self,event)
- if event=='PLAYER_LOGIN' then store();say('Inspector v0.8.35 ready. /mrl inspect status to verify persistent logging.')
+ if event=='PLAYER_LOGIN' then store()
  elseif event=='PLAYER_LOGOUT' then if active then active=false;closeSession() end end
 end)

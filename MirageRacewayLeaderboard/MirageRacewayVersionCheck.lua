@@ -62,7 +62,6 @@ f:SetScript('OnEvent',function(self,event,...)
    end
    if not announced then
     announced=true
-    DEFAULT_CHAT_FRAME:AddMessage('|cffffd100[Mirage Raceway]|r Newer addon version detected: v'..version..' (installed: v'..myVersion..'). Open Contacts to copy the GitHub link.')
    end
   end
   if kind=='Q' and channel~='WHISPER' then

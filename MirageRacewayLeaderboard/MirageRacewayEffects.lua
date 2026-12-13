@@ -154,7 +154,7 @@ root:RegisterEvent('CHAT_MSG_SYSTEM');root:RegisterEvent('CHAT_MSG_RAID_BOSS_EMO
 root:RegisterEvent('CHAT_MSG_RAID_BOSS_WHISPER')
 root:SetScript('OnEvent',function(self,event,...)
  if event=='PLAYER_LOGIN' then
-  create();chat('v0.7.1 effects loaded. /mrl fx demo')
+  create()
  elseif event=='COMBAT_LOG_EVENT_UNFILTERED' then
   -- Do not treat casts or self-applied vehicle auras as item pickups.
   -- Spell Debug remains available to identify actual pickup events.

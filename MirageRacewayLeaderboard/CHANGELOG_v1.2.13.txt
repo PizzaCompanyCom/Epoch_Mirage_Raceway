@@ -1,0 +1,4 @@
+v1.2.13 - Countdown and Quiet Chat
+- Accept variable kickoff countdown durations and additional announcement events. Multiplayer behavior requires live verification.
+- Automatic Master polling and offline retry interval: 30 minutes.
+- Remove automatic startup, version and database chat notices. Explicit diagnostic commands remain available.

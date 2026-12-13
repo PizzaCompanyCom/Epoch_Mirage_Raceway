@@ -5,6 +5,8 @@ local defaults = {hud=true,boost=true,rockets=true,victory=true,sounds=true,pers
 local db, raceStart, running, finished, lastStart, lastFinish, lastBonus, countdownEnd
 local hud, timerText, statusText, bestText, notice, minimap, options, countdownFX
 local announcedCountdownEnd=nil
+local exhibitionUntil, exhibitionDigit, goUntil, exhibitionLast, exhibitionLastAt
+local exhibitionStartedAt
 local elapsedFinal = 0
 local wasInRaceCar = false
 local startAnchorX,startAnchorY,exitedStart,reenteredStart,requiresReentry=nil,nil,false,false,false
@@ -177,23 +179,56 @@ local function powerup(kind,spell)
  -- v0.3.0 FX layer plays bonus sounds.
  if db.debug then log('BONUS '..kind..' ('..(spell or '')..')') end
 end
-local function processMessage(msg,source)
+local function processMessage(msg,source,sender)
  if not msg then return end
  local lower=string.lower(msg)
+ local now=GetTime()
+ local npc=string.lower(tostring(sender or ''))
+ local npcEvent=source:find('CHAT_MSG_MONSTER_',1,true)==1 or source:find('CHAT_MSG_RAID_BOSS_',1,true)==1
+ if npcEvent and npc=='daisy' then
+  local text=lower:match('^%s*(.-)%s*$')
+  local digit=({['three!']=3,['two!']=2,['one!']=1})[text]
+  if text=='racers, ready?' or digit or text=='go!' then
+   if not inOwnRaceCar() or running then return end
+   if exhibitionLast==text and exhibitionLastAt and now-exhibitionLastAt<1 then return end
+   exhibitionLast=text; exhibitionLastAt=now
+   if text=='racers, ready?' then
+    exhibitionUntil=now+15; exhibitionDigit=nil; countdownEnd=nil; announcedCountdownEnd=nil
+   elseif digit then
+    exhibitionUntil=now+3; exhibitionDigit=digit; countdownEnd=nil; announcedCountdownEnd=nil
+    countdownFX.lastDigit=nil; countdownFX.lastTextureDigit=nil
+   elseif exhibitionUntil and now<=exhibitionUntil then
+    exhibitionUntil=nil; exhibitionDigit=nil; exhibitionStartedAt=now
+    startRace(source..' Daisy Go!')
+    if running then goUntil=now+0.9; safeSound(sounds.start) end
+   end
+   return
+  end
+ end
+ if npcEvent and npc=='fobeed' and lower:find('the exhibition racers are off!',1,true) then
+  exhibitionUntil=nil; exhibitionDigit=nil
+  if not running and (not exhibitionStartedAt or now-exhibitionStartedAt>3) then
+   startRace(source..' Fobeed exhibition'); if running then goUntil=now+0.9; safeSound(sounds.start) end
+  end
+  return
+ end
  -- Text strings observed in Epoch Reborn screenshots. Can be extended after diagnostics.
- if string.find(lower,'kickoff in 15 seconds',1,true) then
-  announcedCountdownEnd=GetTime()+15
+ local seconds=tonumber(lower:match('kick[%s%-]*off%s+in%s+(%d+)%s+seconds?') or lower:match('race%s+.-start%s+in%s+(%d+)%s+seconds?') or lower:match('race%s+.-starts%s+in%s+(%d+)%s+seconds?'))
+ if seconds and seconds>0 and seconds<=60 then
+  local now=GetTime()
+  if announcedCountdownEnd and announcedCountdownEnd>now and math.abs(announcedCountdownEnd-(now+seconds))<2 then return end
+  announcedCountdownEnd=now+seconds
   if not inOwnRaceCar() then return end
   countdownEnd=announcedCountdownEnd
   if db.hud and not hudClosedThisRide then hud:Show() end
-  statusText:SetText(''); showNotice('RACE STARTING!','start','15 SECONDS',3)
+  statusText:SetText(''); showNotice('RACE STARTING!','start',tostring(seconds)..' SECONDS',3)
   if db.debug then log('PRESTART via '..source) end
  elseif string.find(lower,"and they're taking off! look at them go!",1,true) then
   startRace(source)
  else
   local p=string.match(lower,'you finished in place%s+(%d+)')
   if p then finishRace(tonumber(p),source)
-  elseif db.debug and (string.find(lower,'raceway',1,true) or string.find(lower,'checkpoint',1,true)) then
+  elseif db.debug and source~='CHAT_MSG_SYSTEM' and (string.find(lower,'raceway',1,true) or string.find(lower,'checkpoint',1,true)) then
    log(source..': '..msg)
   end
  end
@@ -532,7 +567,7 @@ SlashCmdList.MIRAGERACEWAY=function(input)
   countdownDiagActive=false
   log('[Countdown Debug] Automatic snapshot OFF.')
  elseif cmd=='countdown' then
-  countdownEnd=GetTime()+5; if countdownFX then countdownFX.lastDigit=nil;countdownFX.lastTextureDigit=nil;countdownFX.lastFontSize=nil;if db.countdownEnabled then countdownFX:Show() end end
+  exhibitionUntil=nil; exhibitionDigit=nil; goUntil=nil; countdownEnd=GetTime()+5; if countdownFX then countdownFX.lastDigit=nil;countdownFX.lastTextureDigit=nil;countdownFX.lastFontSize=nil;if db.countdownEnabled then countdownFX:Show() end end
   log('Five-second countdown preview (no race result saved).')
  elseif cmd=='test' then
   log('TEST MODE: simulated start, bonus and finish. No record will be saved.')
@@ -550,7 +585,7 @@ SlashCmdList.MIRAGERACEWAY=function(input)
  else if options:IsShown() then options:Hide() else options:Show() end end
 end
 f:RegisterEvent('ADDON_LOADED'); f:RegisterEvent('PLAYER_LOGIN');f:RegisterEvent('PLAYER_DEAD');f:RegisterEvent('PLAYER_LOGOUT')
-f:RegisterEvent('CHAT_MSG_MONSTER_YELL'); f:RegisterEvent('CHAT_MSG_MONSTER_SAY'); f:RegisterEvent('CHAT_MSG_SYSTEM'); f:RegisterEvent('CHAT_MSG_RAID_BOSS_EMOTE'); f:RegisterEvent('CHAT_MSG_RAID_BOSS_WHISPER')
+f:RegisterEvent('CHAT_MSG_MONSTER_EMOTE'); f:RegisterEvent('CHAT_MSG_MONSTER_WHISPER'); f:RegisterEvent('CHAT_MSG_RAID_WARNING'); f:RegisterEvent('CHAT_MSG_MONSTER_YELL'); f:RegisterEvent('CHAT_MSG_MONSTER_SAY'); f:RegisterEvent('CHAT_MSG_SYSTEM'); f:RegisterEvent('CHAT_MSG_RAID_BOSS_EMOTE'); f:RegisterEvent('CHAT_MSG_RAID_BOSS_WHISPER')
 f:RegisterEvent('COMBAT_LOG_EVENT_UNFILTERED')
 f:SetScript('OnEvent',function(self,event,...)
  if event=='ADDON_LOADED' then
@@ -562,7 +597,7 @@ f:SetScript('OnEvent',function(self,event,...)
  elseif event=='PLAYER_LOGIN' then
   if not db then return end
   player=UnitName('player') or player
-  raceStatistics(); createUI(); applySettings(); log('Loaded. /mrl help | Debug: /mrl debug')
+  raceStatistics(); createUI(); applySettings()
  elseif event=='PLAYER_DEAD' or event=='PLAYER_LOGOUT' then
   cancelRace()
  elseif event=='COMBAT_LOG_EVENT_UNFILTERED' then
@@ -576,7 +611,7 @@ f:SetScript('OnEvent',function(self,event,...)
   if not mine then return end
   if string.find(spell,'red rockets',1,true) then powerup('rockets',spellName) end
  else
-  if db and hud then processMessage((...),event) end
+  if db and hud then processMessage(select(1,...),event,select(2,...)) end
  end
 end)
 local tick=0
@@ -596,19 +631,26 @@ f:SetScript('OnUpdate' ,function(self,dt)
     if announcedCountdownEnd and announcedCountdownEnd>GetTime() and not running then countdownEnd=announcedCountdownEnd end
     hudClosedThisRide=false
     if db and db.hud then hud:Show() end
-   else hud:Hide() end
+   else hud:Hide(); exhibitionUntil=nil; exhibitionDigit=nil; goUntil=nil; if countdownFX then countdownFX:Hide() end end
   end
  end
  tick=tick+dt
  if tick<.03 then return end
  tick=0
- if running then timerText:SetText(fmt(GetTime()-raceStart))
- elseif countdownEnd then
-  local remaining=math.ceil(countdownEnd-GetTime())
+ local now=GetTime()
+ if exhibitionUntil and now>exhibitionUntil then exhibitionUntil=nil; exhibitionDigit=nil; countdownFX:Hide() end
+ if goUntil and now>=goUntil then goUntil=nil; countdownFX:Hide(); countdownFX.digit:Hide() end
+ if running then
+  timerText:SetText(fmt(now-raceStart))
+  if goUntil and db.countdownEnabled then
+   countdownFX.digitTexture:Hide(); countdownFX.digit:SetText('GO!'); countdownFX.digit:Show(); countdownFX:Show()
+  end
+ elseif countdownEnd or exhibitionDigit then
+  local remaining=exhibitionDigit or math.ceil(countdownEnd-now)
   if remaining>0 then timerText:SetText(string.format('00:%02d',remaining)); statusText:SetText('')
    if countdownFX and db.countdownEnabled and remaining<=5 then
     countdownFX:Show();countdownFX.digit:SetText(tostring(remaining))
-    local phase=(countdownEnd-GetTime())%1
+    local phase=exhibitionDigit and math.max(0,1-(now-(exhibitionLastAt or now))) or (countdownEnd-now)%1
     local pulse=1+.22*phase
     -- v0.8.38: bitmap digits, sized directly in frame units.
     local targetScale=math.max(1,math.min(3,db.countdownScale or 2.5))
